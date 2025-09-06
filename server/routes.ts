@@ -8194,11 +8194,13 @@ ${wholesaleContext ? `\n📈 КОНТЕКСТ ОТДЕЛА ПРОДАЖ:\n${whol
       
       const conversationsData = await conversationsResponse.json();
       
+      console.log("🔍 VK API Response:", JSON.stringify(conversationsData, null, 2));
+      
       if (conversationsData.error) {
         throw new Error(`VK API error: ${conversationsData.error.error_msg}`);
       }
 
-      console.log("📦 Processing conversations:", conversationsData.response.count);
+      console.log("📦 Processing conversations:", conversationsData.response?.count || 0);
 
       // Process each conversation
       for (const conversation of conversationsData.response.items) {
