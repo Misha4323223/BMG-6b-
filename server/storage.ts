@@ -65,6 +65,8 @@ export interface IStorage {
   getVkMessage(id: string): Promise<VkMessage | undefined>;
   updateVkMessage(id: string, updates: Partial<InsertVkMessage>): Promise<void>;
   deleteVkMessage(id: string): Promise<void>;
+  getVkMessageByMessageId(vkMessageId: number): Promise<VkMessage | undefined>;
+  getVkMessageCountByUserId(vkUserId: number): Promise<number>;
   getUnreadVkMessages(): Promise<VkMessageWithContact[]>;
   getHotLeadMessages(): Promise<VkMessageWithContact[]>;
   
@@ -611,6 +613,14 @@ export class MemStorage implements IStorage {
 
   async deleteVkMessage(id: string): Promise<void> {
     this.vkMessages.delete(id);
+  }
+
+  async getVkMessageByMessageId(vkMessageId: number): Promise<VkMessage | undefined> {
+    return Array.from(this.vkMessages.values()).find(m => m.vkMessageId === vkMessageId);
+  }
+
+  async getVkMessageCountByUserId(vkUserId: number): Promise<number> {
+    return Array.from(this.vkMessages.values()).filter(m => m.vkUserId === vkUserId).length;
   }
 
   async getUnreadVkMessages(): Promise<VkMessageWithContact[]> {
@@ -1637,6 +1647,23 @@ export class PostgresStorage implements IStorage {
 
   async deleteVkMessage(id: string): Promise<void> {
     await this.db.delete(vkMessages).where(eq(vkMessages.id, id));
+  }
+
+  async getVkMessageByMessageId(vkMessageId: number): Promise<VkMessage | undefined> {
+    const result = await this.db
+      .select()
+      .from(vkMessages)
+      .where(eq(vkMessages.vkMessageId, vkMessageId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getVkMessageCountByUserId(vkUserId: number): Promise<number> {
+    const result = await this.db
+      .select({ count: sql<number>`count(*)` })
+      .from(vkMessages)
+      .where(eq(vkMessages.vkUserId, vkUserId));
+    return result[0]?.count || 0;
   }
 
   async getUnreadVkMessages(): Promise<VkMessageWithContact[]> {

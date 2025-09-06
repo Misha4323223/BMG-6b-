@@ -8149,13 +8149,24 @@ ${wholesaleContext ? `\n📈 КОНТЕКСТ ОТДЕЛА ПРОДАЖ:\n${whol
     }
   });
 
-  // VK Sync route (placeholder for manual sync)
+  // VK Sync route - Real implementation
   app.post("/api/vk/sync/:userId", async (req, res) => {
     try {
       const userId = req.params.userId;
       
-      // In a real implementation, this would trigger VK API sync
-      // For now, just return success
+      // Get VK integration settings for this user
+      const vkSettings = await storage.getVkIntegrationSettings(userId);
+      if (!vkSettings || !vkSettings.accessToken) {
+        return res.status(400).json({ error: "VK integration not configured" });
+      }
+
+      console.log("🔄 Starting VK sync for user:", userId);
+      
+      // Start sync process in background
+      syncVkData(userId, vkSettings.accessToken).catch(error => {
+        console.error("🚨 VK sync failed:", error);
+      });
+      
       res.json({ 
         success: true, 
         message: "VK sync started",
@@ -8166,6 +8177,116 @@ ${wholesaleContext ? `\n📈 КОНТЕКСТ ОТДЕЛА ПРОДАЖ:\n${whol
       res.status(500).json({ error: "Failed to start VK sync" });
     }
   });
+
+  // VK Data Synchronization Function
+  async function syncVkData(userId: string, accessToken: string) {
+    try {
+      console.log("📡 Fetching VK conversations...");
+      
+      // Get conversations from VK API
+      const conversationsResponse = await fetch(
+        `https://api.vk.com/method/messages.getConversations?access_token=${accessToken}&v=5.131&count=20`
+      );
+      
+      if (!conversationsResponse.ok) {
+        throw new Error(`VK API error: ${conversationsResponse.status}`);
+      }
+      
+      const conversationsData = await conversationsResponse.json();
+      
+      if (conversationsData.error) {
+        throw new Error(`VK API error: ${conversationsData.error.error_msg}`);
+      }
+
+      console.log("📦 Processing conversations:", conversationsData.response.count);
+
+      // Process each conversation
+      for (const conversation of conversationsData.response.items) {
+        const peer = conversation.conversation.peer;
+        
+        // Only process direct user conversations (not groups/chats)
+        if (peer.type === 'user') {
+          const vkUserId = peer.id;
+          
+          // Get user info
+          const userResponse = await fetch(
+            `https://api.vk.com/method/users.get?access_token=${accessToken}&v=5.131&user_ids=${vkUserId}&fields=photo_200,city,country,screen_name`
+          );
+          
+          const userData = await userResponse.json();
+          if (userData.error) continue;
+          
+          const user = userData.response[0];
+          
+          // Create or update VK contact
+          const existingContact = await storage.getVkContact(vkUserId);
+          const contactData = {
+            vkUserId: vkUserId,
+            firstName: user.first_name || '',
+            lastName: user.last_name || '',
+            screenName: user.screen_name || '',
+            photo: user.photo_200 || '',
+            city: user.city?.title || '',
+            country: user.country?.title || '',
+            lastMessageDate: new Date(conversation.last_message.date * 1000),
+            messageCount: 0, // Will be updated when we sync messages
+            leadStatus: 'cold',
+            businessPotential: 'low',
+            tags: [],
+            lastSyncAt: new Date()
+          };
+
+          if (existingContact) {
+            await storage.updateVkContact(vkUserId, contactData);
+            console.log("✅ Updated VK contact:", user.first_name, user.last_name);
+          } else {
+            await storage.createVkContact(contactData);
+            console.log("🆕 Created VK contact:", user.first_name, user.last_name);
+          }
+
+          // Get recent messages from this conversation
+          const messagesResponse = await fetch(
+            `https://api.vk.com/method/messages.getHistory?access_token=${accessToken}&v=5.131&peer_id=${vkUserId}&count=10`
+          );
+          
+          const messagesData = await messagesResponse.json();
+          if (messagesData.error) continue;
+
+          // Process messages
+          for (const message of messagesData.response.items) {
+            const existingMessage = await storage.getVkMessageByMessageId(message.id);
+            
+            if (!existingMessage) {
+              const messageData = {
+                vkMessageId: message.id,
+                vkUserId: vkUserId,
+                fromId: message.from_id,
+                text: message.text || '',
+                date: new Date(message.date * 1000),
+                attachments: message.attachments || [],
+                conversationMessageId: message.conversation_message_id,
+                isRead: message.out === 0, // Incoming messages
+                isOutgoing: message.out === 1
+              };
+
+              await storage.createVkMessage(messageData);
+              console.log("💬 Saved message from:", user.first_name);
+            }
+          }
+
+          // Update message count for contact
+          const messageCount = await storage.getVkMessageCountByUserId(vkUserId);
+          await storage.updateVkContact(vkUserId, { messageCount });
+        }
+      }
+
+      console.log("✅ VK sync completed successfully!");
+      
+    } catch (error) {
+      console.error("🚨 VK sync error:", error);
+      throw error;
+    }
+  }
 
   return httpServer;
 }
