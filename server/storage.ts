@@ -1597,7 +1597,7 @@ export class PostgresStorage implements IStorage {
       .select()
       .from(vkMessages)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(vkMessages.createdAt))
+      .orderBy(desc(vkMessages.date))
       .limit(limit);
 
     return result.map(row => ({
@@ -1605,10 +1605,16 @@ export class PostgresStorage implements IStorage {
       vkMessageId: row.vkMessageId,
       vkUserId: row.vkUserId,
       text: row.text,
-      isRead: row.isRead,
+      date: row.date,
       isOutgoing: row.isOutgoing,
+      attachments: row.attachments,
+      conversationMessageId: row.conversationMessageId,
+      isRead: row.isRead,
+      isImportant: row.isImportant,
       leadScore: row.leadScore,
-      createdAt: row.createdAt,
+      extractedData: row.extractedData,
+      aiAnalysis: row.aiAnalysis,
+      syncedAt: row.syncedAt,
       contact: undefined, // Simplified for now
     }));
   }
@@ -1638,17 +1644,23 @@ export class PostgresStorage implements IStorage {
       .select()
       .from(vkMessages)
       .where(eq(vkMessages.isRead, false))
-      .orderBy(desc(vkMessages.createdAt));
+      .orderBy(desc(vkMessages.date));
 
     return result.map(row => ({
       id: row.id,
       vkMessageId: row.vkMessageId,
       vkUserId: row.vkUserId,
       text: row.text,
-      isRead: row.isRead,
+      date: row.date,
       isOutgoing: row.isOutgoing,
+      attachments: row.attachments,
+      conversationMessageId: row.conversationMessageId,
+      isRead: row.isRead,
+      isImportant: row.isImportant,
       leadScore: row.leadScore,
-      createdAt: row.createdAt,
+      extractedData: row.extractedData,
+      aiAnalysis: row.aiAnalysis,
+      syncedAt: row.syncedAt,
       contact: undefined, // Simplified for now
     }));
   }
@@ -1658,17 +1670,23 @@ export class PostgresStorage implements IStorage {
       .select()
       .from(vkMessages)
       .where(sql`${vkMessages.leadScore} >= 70`)
-      .orderBy(desc(vkMessages.createdAt));
+      .orderBy(desc(vkMessages.date));
 
     return result.map(row => ({
       id: row.id,
       vkMessageId: row.vkMessageId,
       vkUserId: row.vkUserId,
       text: row.text,
-      isRead: row.isRead,
+      date: row.date,
       isOutgoing: row.isOutgoing,
+      attachments: row.attachments,
+      conversationMessageId: row.conversationMessageId,
+      isRead: row.isRead,
+      isImportant: row.isImportant,
       leadScore: row.leadScore,
-      createdAt: row.createdAt,
+      extractedData: row.extractedData,
+      aiAnalysis: row.aiAnalysis,
+      syncedAt: row.syncedAt,
       contact: undefined, // Simplified for now
     }));
   }
@@ -1706,7 +1724,7 @@ export class PostgresStorage implements IStorage {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       wholesaleClientId: row.wholesaleClientId,
-      client: undefined, // Simplified for now - can be enhanced later
+      wholesaleClient: undefined, // Simplified for now - can be enhanced later
     }));
   }
 
@@ -1783,7 +1801,7 @@ export class PostgresStorage implements IStorage {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       wholesaleClientId: row.wholesaleClientId,
-      client: row.clientId ? {
+      wholesaleClient: row.clientId ? {
         id: row.clientId,
         companyName: row.clientCompanyName!,
         businessType: row.clientBusinessType!,
@@ -1889,7 +1907,7 @@ export class PostgresStorage implements IStorage {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       wholesaleClientId: row.wholesaleClientId,
-      client: row.clientId ? {
+      wholesaleClient: row.clientId ? {
         id: row.clientId,
         companyName: row.clientCompanyName!,
         businessType: row.clientBusinessType!,
