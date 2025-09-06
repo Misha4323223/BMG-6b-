@@ -1703,6 +1703,7 @@ export class PostgresStorage implements IStorage {
   async getVkContact(vkUserId: number): Promise<VkContactWithClient | undefined> {
     const result = await this.db
       .select({
+        // VK Contact fields
         vkUserId: vkContacts.vkUserId,
         firstName: vkContacts.firstName,
         lastName: vkContacts.lastName,
@@ -1712,28 +1713,27 @@ export class PostgresStorage implements IStorage {
         notes: vkContacts.notes,
         createdAt: vkContacts.createdAt,
         updatedAt: vkContacts.updatedAt,
-        client: {
-          id: wholesaleClients.id,
-          companyName: wholesaleClients.companyName,
-          businessType: wholesaleClients.businessType,
-          website: wholesaleClients.website,
-          contactEmail: wholesaleClients.contactEmail,
-          contactPhone: wholesaleClients.contactPhone,
-          socialMedia: wholesaleClients.socialMedia,
-          productCategories: wholesaleClients.productCategories,
-          region: wholesaleClients.region,
-          companySize: wholesaleClients.companySize,
-          estimatedVolume: wholesaleClients.estimatedVolume,
-          status: wholesaleClients.status,
-          foundBy: wholesaleClients.foundBy,
-          sourceUrl: wholesaleClients.sourceUrl,
-          aiTags: wholesaleClients.aiTags,
-          notes: wholesaleClients.notes,
-          lastContact: wholesaleClients.lastContact,
-          createdAt: wholesaleClients.createdAt,
-          updatedAt: wholesaleClients.updatedAt,
-          addedBy: wholesaleClients.addedBy,
-        }
+        // Wholesale Client fields (can be null)
+        clientId: wholesaleClients.id,
+        clientCompanyName: wholesaleClients.companyName,
+        clientBusinessType: wholesaleClients.businessType,
+        clientWebsite: wholesaleClients.website,
+        clientContactEmail: wholesaleClients.contactEmail,
+        clientContactPhone: wholesaleClients.contactPhone,
+        clientSocialMedia: wholesaleClients.socialMedia,
+        clientProductCategories: wholesaleClients.productCategories,
+        clientRegion: wholesaleClients.region,
+        clientCompanySize: wholesaleClients.companySize,
+        clientEstimatedVolume: wholesaleClients.estimatedVolume,
+        clientStatus: wholesaleClients.status,
+        clientFoundBy: wholesaleClients.foundBy,
+        clientSourceUrl: wholesaleClients.sourceUrl,
+        clientAiTags: wholesaleClients.aiTags,
+        clientNotes: wholesaleClients.notes,
+        clientLastContact: wholesaleClients.lastContact,
+        clientCreatedAt: wholesaleClients.createdAt,
+        clientUpdatedAt: wholesaleClients.updatedAt,
+        clientAddedBy: wholesaleClients.addedBy,
       })
       .from(vkContacts)
       .leftJoin(wholesaleClients, sql`${wholesaleClients.socialMedia} @> ARRAY[${vkContacts.vkUserId}::text]`)
@@ -1753,7 +1753,28 @@ export class PostgresStorage implements IStorage {
       notes: row.notes,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
-      client: row.client.id ? row.client as WholesaleClient : undefined,
+      client: row.clientId ? {
+        id: row.clientId,
+        companyName: row.clientCompanyName!,
+        businessType: row.clientBusinessType!,
+        website: row.clientWebsite,
+        contactEmail: row.clientContactEmail,
+        contactPhone: row.clientContactPhone,
+        socialMedia: row.clientSocialMedia,
+        productCategories: row.clientProductCategories,
+        region: row.clientRegion,
+        companySize: row.clientCompanySize,
+        estimatedVolume: row.clientEstimatedVolume,
+        status: row.clientStatus!,
+        foundBy: row.clientFoundBy!,
+        sourceUrl: row.clientSourceUrl,
+        aiTags: row.clientAiTags,
+        notes: row.clientNotes,
+        lastContact: row.clientLastContact,
+        createdAt: row.clientCreatedAt!,
+        updatedAt: row.clientUpdatedAt!,
+        addedBy: row.clientAddedBy!,
+      } as WholesaleClient : undefined,
     };
   }
 
